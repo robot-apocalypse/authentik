@@ -21,11 +21,6 @@
     display: block;
 }
 
-/* Mostly-dark marks with no dark variant: flip lightness, keep hue. */
-[data-theme="dark"] .invert {
-    filter: invert(1) hue-rotate(180deg);
-}
-
 .monogram {
     color: var(--ifm-color-emphasis-700);
     background: var(--ifm-color-emphasis-200);

@@ -1,12 +1,11 @@
 import { Integration } from "../data.ts";
-import { iconFiles } from "../icons.ts";
 import styles from "./styles.module.css";
 
 import Link from "@docusaurus/Link";
 import clsx from "clsx";
-import React from "react";
+import React, { useCallback, useState } from "react";
 
-// Laid out as icons/<slug>/{icon,logo}_{light,dark}.<svg|png>.
+// Built from https://github.com/goauthentik/integration-icons, which serves these URLs as SVG or PNG.
 const ICON_BASE_URL = "https://integration-icons.goauthentik.io/icons";
 
 export interface IntegrationsIconProps {
@@ -17,8 +16,18 @@ export interface IntegrationsIconProps {
 }
 
 /**
- * Brand icon that stays legible in both themes: the brand's own dark variant when
- * it has one, otherwise an inverted copy of a mostly-dark icon.
+ * Images that failed before hydration never reach React's `onError`, so load those again. An image
+ * without a natural width may also be an SVG without a size, which then just loads from cache.
+ */
+function retryFailedImage(image: HTMLImageElement | null) {
+    if (image?.complete && !image.naturalWidth) {
+        // eslint-disable-next-line no-self-assign
+        image.src = image.src;
+    }
+}
+
+/**
+ * Brand icon for the current theme, or the label's first letter when there is no icon.
  */
 export const IntegrationsIcon: React.FC<IntegrationsIconProps> = ({
     slug,
@@ -26,9 +35,11 @@ export const IntegrationsIcon: React.FC<IntegrationsIconProps> = ({
     className,
     loading = "lazy",
 }) => {
-    const files = iconFiles[slug];
+    // Holds the slug, so that the next icon rendered in this place gets its own attempt.
+    const [failedSlug, setFailedSlug] = useState<string | null>(null);
+    const onError = useCallback(() => setFailedSlug(slug), [slug]);
 
-    if (!files) {
+    if (failedSlug === slug) {
         return (
             <span
                 className={clsx("text--bold", styles.icon, styles.monogram, className)}
@@ -41,22 +52,18 @@ export const IntegrationsIcon: React.FC<IntegrationsIconProps> = ({
 
     return (
         <span className={clsx(styles.icon, className)} aria-hidden="true">
-            <img
-                className={clsx(files.dark && styles.lightOnly, files.invert && styles.invert)}
-                src={`${ICON_BASE_URL}/${slug}/${files.light}`}
-                alt=""
-                loading={loading}
-                decoding="async"
-            />
-            {files.dark ? (
+            {(["light", "dark"] as const).map((theme) => (
                 <img
-                    className={styles.darkOnly}
-                    src={`${ICON_BASE_URL}/${slug}/${files.dark}`}
+                    key={theme}
+                    ref={retryFailedImage}
+                    className={theme === "dark" ? styles.darkOnly : styles.lightOnly}
+                    src={`${ICON_BASE_URL}/${slug}/icon_${theme}`}
                     alt=""
                     loading={loading}
                     decoding="async"
+                    onError={onError}
                 />
-            ) : null}
+            ))}
         </span>
     );
 };
